@@ -16,13 +16,13 @@ Each Mac owns `machines/<identifier>/`. Choose a unique **This Mac identifier** 
 
 Regular selection is not end-to-end encrypted. Presets add only paths that exist. Credential-path and small-file warnings are advisory, not a complete secret scan. Removing a sensitive file does not erase old Git or cloud versions. Rotate exposed credentials and follow the host's history-removal procedure.
 
-## Automatic changes and conflicts
+## Isolated sync and deliberate transfers
 
-A sync publishes local changes and applies non-conflicting incoming files only to paths selected on the receiving Mac. Per-file version vectors prevent a stale, offline Mac from winning by timestamp or connection order. Local state uses SQLite; portable metadata uses `sync-index.ndjson`. Hashing and metadata parsing have bounded buffers.
+A normal sync publishes selected local files to this Mac's storage area. It does not compare matching paths in other Macs' snapshots, import their additions, or apply their edits or deletions. Browsing or refreshing another snapshot is read-only. Local state uses SQLite and hashing has bounded buffers.
 
-**Incoming Changes** in Settings and Overview offers **Keep This Mac**, **Use Incoming Version** and **Keep Both**. Concurrent edits and deletions require review. Applying a change keeps a local Undo copy. Keep Both creates a uniquely named adjacent file. Sync again to share the review decision. Choose **Review every incoming change** in Settings to disable automatic application.
+Cross-Mac changes require **Copy to This Mac** or a send/drop into the target's **Inbox**. In Settings, **Inbox deliveries** controls whether safe, explicitly sent files apply on the next sync or every delivery waits for review. On the first real sync after upgrading, obsolete all-peer reviews move to `retired-peer-review:` records in the local SQLite ledger. Their evidence and local files stay unchanged; active entries clear and the existing health check recovers their warning. Sync History and All retain recorded warnings. Explicit Inbox deliveries and receipts are not discarded. Upgrade every Mac: an older app still has its former receiving behaviour.
 
-Automatic incoming sync covers selected home-relative paths. Absolute paths, selected roots that are symbolic links, encrypted secrets and legacy snapshots without version metadata require explicit copying or recovery. File/folder replacements can also require manual recovery. Incoming changes cannot write through linked parents or into app storage.
+Automatic Inbox application covers regular selected home-relative paths, respects exclusions, and checks that the local file still matches the sender's expected hash. Absolute paths, linked paths, encrypted secrets and file/folder replacements require explicit copying or recovery. Deliveries cannot write through linked parents or into app storage.
 
 ## Pull files from another Mac
 
@@ -34,7 +34,7 @@ Drop regular files onto another Mac's view, or use **Send Files**. Confirm the d
 
 The sender owns only `machines/<target>/inbox/<sender>/<delivery-id>/`. It does not rewrite the target's canonical snapshot. Each delivery records the target path, payload checksum and expected stored-file checksum. Git publishes this namespace; cloud mode carries it in the sender's bundle.
 
-On its next sync, the receiver applies a delivery if the path is selected, automatic incoming sync is enabled, and its local file still matches the expected copy. New files require the path not to exist. Conflicts preserve both copies and wait in **Inbox**. The receiver saves an Undo copy before replacement, then publishes a receipt. Receipts show the last published decision, not live online status.
+On its next sync, the receiver applies a delivery if the path is selected, **Apply safe Inbox deliveries** is enabled, and its local file still matches the expected copy. New files require the path not to exist. Conflicts preserve both copies and wait in **Inbox**. The receiver saves an Undo copy before replacement, then publishes a receipt. Receipts show the last published decision, not live online status.
 
 In your Inbox, **Apply to This Mac** explicitly replaces the named file; **Keep This Mac** rejects the replacement. Applying an unselected path does not add it to Sync Selection. Add it there for future sync. Queued payloads remain after upload failure. Restore connectivity and retry sync; sending the file again is not required.
 

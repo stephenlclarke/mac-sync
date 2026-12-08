@@ -1,5 +1,14 @@
 # Quiet background sync implementation
 
+## Isolated machine storage — 8 December 2026
+
+- [x] Remove all-peer receive from normal sync. Keep explicit copy and targeted Inbox deliveries.
+- [x] Retire legacy peer reviews transactionally, preserving local files, recorded evidence and warning history.
+- [x] Update Settings, assistant approval wording and current user/operator documentation.
+- [ ] Validate isolation, legacy-review migration, collision protection and explicit Git/cloud-folder deliveries; run the release gates.
+- [ ] Publish a signed/notarised 1.4.3 build, update Homebrew and verify this Mac's installation.
+- [ ] Sync this Mac's encrypted `.secrets` selection and verify archive coverage and remote publication without exposing secret values.
+
 ## Immediate review-health recovery — 26 November 2026
 
 - [x] Use a read-only, one-entry ledger lookup to distinguish a pending queue, a confirmed empty queue and unknown evidence.
@@ -56,7 +65,7 @@ The App Store archive is not complete merely because it compiles. It must contai
 
 Approved scope: fix all confirmed review defects; provide guided GitHub, GitLab and Bitbucket setup; support a Finder-selected cloud-synced folder; add versioned restore with undo, reviewed presets and credential warnings, honest protection status, pause/resource controls, and test recovery/key-recovery guidance. Do not change the maintainer's installed destination or sync real files during development. Folder mode must never claim that a provider has uploaded a locally saved backup. Direct cloud APIs and App Store submission are not part of this delivery.
 
-The primary purpose is syncing important files between Macs. Each Mac owns its canonical storage. Automatically apply only non-conflicting selected home-relative files; review conflicts and deletions. Reuse the existing helper for opt-in filesystem observation. Provide peer browsing/pull, drag-and-drop sending, exact-path replacement deliveries and receiving receipts. Final delivery must be Developer ID signed, accepted by Apple, stapled, released through GitHub/Homebrew and verified on this Mac. Notarisation reuses the authorised Apple credentials used by AWS Auto Approve.
+The primary purpose is syncing important files between Macs. Each Mac owns its canonical storage. Keep machine storage isolated; apply only explicitly sent, safe selected Inbox deliveries and review conflicting deliveries. Reuse the existing helper for opt-in filesystem observation. Provide peer browsing/pull, drag-and-drop sending, exact-path replacement deliveries and receiving receipts. Final delivery must be Developer ID signed, accepted by Apple, stapled, released through GitHub/Homebrew and verified on this Mac. Notarisation reuses the authorised Apple credentials used by AWS Auto Approve.
 
 - [x] Fix file/directory replacement, preview side effects, restore locking and personal-repository assumptions, with regressions.
 - [x] Add host-neutral Git setup and a Settings setup helper, with browser-based private-repository creation and user-supplied clone URLs.
@@ -64,7 +73,7 @@ The primary purpose is syncing important files between Macs. Each Mac owns its c
 - [x] Add version selection, recovery preview, undo copies, and a non-destructive test-recovery workflow.
 - [x] Add reviewed settings presets, credential-path warnings and encryption recovery guidance.
 - [x] Add truthful destination/protection status and pause/resource preferences.
-- [x] Add causal incoming sync, review decisions, per-Mac Inboxes and expected-hash replacements, including real Git and shared-folder round trips.
+- [x] Keep per-Mac inventories and explicit Inboxes with expected-hash replacements, including real Git and shared-folder round trips. Automatic all-peer receiving was removed in December 2026.
 - [x] Add a single idle observer with debounce, periodic checks, pause/backoff and graceful cancellation; verify that it does not schedule itself from its own status writes.
 - [x] Update user, CLI, architecture, contributor, licence and release documentation.
 - [x] Run full local tests, sanitizers, desktop/resource checks and a fresh review; resolve the new safety findings. See [review evidence](reviews/reliability-review-2026-11-17.md).

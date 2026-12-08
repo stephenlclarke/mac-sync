@@ -97,7 +97,7 @@ struct LocalRepairAssistantView: View {
                             Text(
                                 """
                                 Opening a review does not approve any file or setting change. Each decision remains \
-                                yours. A sync can upload and replace non-conflicting selected files.
+                                yours. A sync can upload this Mac's files and apply safe, explicitly sent Inbox deliveries.
                                 """
                             )
                         }.frame(maxWidth: .infinity, alignment: .leading).padding(5)
@@ -172,7 +172,7 @@ struct LocalRepairAssistantView: View {
             Sync selected files for \(store.overview.configuration.machineName)? \
             Workspace: \(store.overview.configuration.dataRepository). \
             Destination: \(syncDestination). \
-            This saves your selection, uploads files and can replace non-conflicting selected files on this Mac. \
+            This saves your selection, uploads this Mac's files and can apply safe, explicitly sent Inbox deliveries. \
             Conflicts and incoming deletions still require review. \
             Selected paths: \(store.selectedPaths.joined(separator: ", ")).
             """

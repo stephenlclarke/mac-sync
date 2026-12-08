@@ -97,7 +97,7 @@ The worker does not stop a file copy halfway through on resource pressure.
 Individual commands have deadlines. Filesystem copies are incremental, not a
 transaction across all selected paths. A deferred run can leave unpublished
 snapshot changes; rsync and Git make the next attempt incremental. Local source
-files are checked against per-file causal versions before incoming application. Non-conflicting selected home-relative files can be applied automatically; explicit restore, conflicts and deletion decisions remain user-controlled. Targeted replacements check expected local hashes and retain Undo copies.
+files are published only to this Mac's canonical storage area. Normal sync does not compare or apply peer inventories. Only explicitly queued Inbox deliveries can replace selected local files automatically; they check expected local hashes and retain Undo copies. Explicit copy, restore and conflicting-delivery decisions remain user-controlled. Legacy all-peer reviews are retired transactionally without changing files; their evidence remains in the local ledger and warning history stays intact.
 
 The Git object ID already identifies a stored blob. It cannot establish that a
 source file outside the repository is unchanged. rsync uses checksum comparison, including rapid same-size saves; Git uses its index/stat cache for snapshot changes. Exact checks stream bytes. The encrypted backup caches a streaming SHA-256 fingerprint of

@@ -9,7 +9,7 @@ public enum IncomingSyncPolicy: String, Codable, CaseIterable, Identifiable, Sen
     }
 
     public var title: String {
-        self == .automatic ? "Apply non-conflicting changes" : "Review every incoming change"
+        self == .automatic ? "Apply safe Inbox deliveries" : "Review every Inbox delivery"
     }
 }
 
@@ -24,11 +24,6 @@ struct SyncFileVersion: Codable, Equatable {
 
     func sameContent(_ other: Self) -> Bool {
         kind == other.kind && digest == other.digest && executable == other.executable
-    }
-
-    func dominates(_ other: Self) -> Bool {
-        other.clock.allSatisfy { clock[$0.key, default: 0] >= $0.value }
-            && clock.contains { $0.value > other.clock[$0.key, default: 0] }
     }
 
     mutating func merge(_ other: Self) throws {
@@ -58,7 +53,7 @@ public struct IncomingSyncChange: Codable, Identifiable, Sendable {
     public let path: String
     public let reason: String
     public let deletion: Bool
-    fileprivate let encodedVersion: Data
+    let encodedVersion: Data
 }
 
 private struct SyncIndexHeader: Codable {
@@ -67,8 +62,8 @@ private struct SyncIndexHeader: Codable {
     let machine: String
 }
 
-/// Per-file causal versions prevent a stale/offline Mac from replacing newer
-/// work. Timestamps do not decide a winner. All indexes are streamed on disk.
+/// Retains this Mac's file inventory and legacy review records. Normal sync
+/// never imports another Mac's inventory; deliberate transfers use its Inbox.
 public final class IncomingSyncEngine {
     public static let reviewRequiredMessage = "Incoming changes need review. Open Settings → Incoming Changes or run mac-sync incoming list. Deletions were not applied automatically."
 
@@ -202,8 +197,9 @@ public final class IncomingSyncEngine {
         try database.put("file:" + path, value)
     }
 
-    @discardableResult
-    public func receive(selection: [String], policy: IncomingSyncPolicy, boundary: () throws -> Void = {}) throws -> Int {
+    /// Retire reviews created by the former all-peer comparison. Preserve the
+    /// evidence, but never apply peer bytes or merge their clocks into local files.
+    public func retirePeerReviews() throws {
         try database.execute("BEGIN IMMEDIATE")
         var committed = false
         defer {
@@ -211,80 +207,13 @@ public final class IncomingSyncEngine {
                 try? database.execute("ROLLBACK")
             }
         }
-        try database.each(prefix: "change:", as: IncomingSyncChange.self) { key, _ in try database.remove(key) }
-        var applied = 0
-        let names = try FileManager.default.contentsOfDirectory(atPath: repository + "/machines").filter { MacSyncPaths.safeMachineName($0) && $0 != machine && $0 != "_shared" }.sorted()
-        for peer in names {
-            try boundary()
-            let sourceRoot = repository + "/machines/" + peer
-            let index = sourceRoot + "/sync-index.ndjson"
-            guard FileManager.default.fileExists(atPath: index) else { continue }
-            let revision: String = if environment["MAC_SYNC_STORAGE_KIND"] == BackupStorageKind.cloudFolder.rawValue {
-                (try? String(contentsOfFile: status + "/cloud-imports/" + peer + ".id", encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            } else {
-                runner.run("git", ["-C", repository, "rev-parse", "HEAD"]).stdout.trimmingCharacters(in: .whitespacesAndNewlines)
-            }
-            // Validate a whole ledger before applying any of its entries.
-            try database.each(prefix: "incoming:", as: Bool.self) { key, _ in try database.remove(key) }
-            var header: SyncIndexHeader?
-            try Self.lines(index) { data in
-                if header == nil {
-                    let decoded = try JSONDecoder().decode(SyncIndexHeader.self, from: data)
-                    guard decoded.format == 1, decoded.machine == peer, UUID(uuidString: decoded.device) != nil, decoded.device != device else { throw BackupStorageError.invalidSnapshot }
-                    header = decoded
-                } else {
-                    let value = try JSONDecoder().decode(SyncFileVersion.self, from: data)
-                    try value.validate()
-                    guard try database.get("incoming:" + value.path, as: Bool.self) == nil else { throw BackupStorageError.invalidSnapshot }
-                    try database.put("incoming:" + value.path, true)
-                }
-            }
-            guard header != nil else { throw BackupStorageError.invalidSnapshot }
-            var first = true
-            try Self.lines(index) { data in
-                if first {
-                    first = false; return
-                }
-                try boundary()
-                let remote = try JSONDecoder().decode(SyncFileVersion.self, from: data)
-                try remote.validate()
-                guard selected(remote.path, selection: selection), !exclusions.excludes(remote.path, selection: selection) else { return }
-                let stored = try database.get("file:" + remote.path, as: SyncFileVersion.self)
-                let local = stored?.generation == "excluded" ? nil : stored
-                if let local, local.dominates(remote) {
-                    return
-                }
-                if let local, local.sameContent(remote) {
-                    var merged = local
-                    try merged.merge(remote)
-                    try database.put("file:" + remote.path, merged)
-                    return
-                }
-                let concurrent = local.map { !remote.dominates($0) } ?? false
-                let reason: String? = if remote.kind == .deleted {
-                    "Deletion requires confirmation"
-                } else if concurrent {
-                    "Both Macs changed this file"
-                } else if policy == .review {
-                    "Incoming changes are set to review first"
-                } else {
-                    nil
-                }
-                if let reason {
-                    try recordChange(remote, peer: peer, revision: revision, reason: reason); return
-                }
-                do {
-                    try apply(remote, from: sourceRoot, expected: local)
-                    try database.put("file:" + remote.path, remote)
-                    applied += 1
-                } catch {
-                    try recordChange(remote, peer: peer, revision: revision, reason: "The local path changed, is linked, or needs a file/folder replacement. Review it before applying.")
-                }
-            }
+        try database.each(prefix: "change:", as: IncomingSyncChange.self) { key, change in
+            guard change.machine != machine else { return }
+            try database.put("retired-peer-review:" + change.id, change)
+            try database.remove(key)
         }
         try database.execute("COMMIT")
         committed = true
-        return applied
     }
 
     public func exportIndex(selection: [String]) throws {
@@ -386,12 +315,6 @@ public final class IncomingSyncEngine {
         }
         try database.put("file:" + remote.path, local)
         try database.remove("change:" + id)
-    }
-
-    private func recordChange(_ value: SyncFileVersion, peer: String, revision: String, reason: String) throws {
-        let id = Self.hash(peer + "\0" + value.path)
-        try database.put("change:" + id, IncomingSyncChange(id: id, machine: peer, revision: revision, path: value.path, reason: reason,
-                                                            deletion: value.kind == .deleted, encodedVersion: JSONEncoder().encode(value)))
     }
 
     private func apply(_ value: SyncFileVersion, from sourceRoot: String, expected: SyncFileVersion?, sourcePath: String? = nil, reviewed: Bool = false) throws {

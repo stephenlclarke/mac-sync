@@ -3,6 +3,28 @@ import Foundation
 import XCTest
 
 final class MachineFileDeliveryTests: XCTestCase {
+    func testReviewOnlyPolicyPreservesExplicitDeliveryUntilApproved() throws {
+        let sender = try SyncPeer(name: "sender")
+        let receiver = try SyncPeer(name: "receiver")
+        defer { sender.remove(); receiver.remove() }
+        try receiver.write("keep local"); try receiver.sync(); try sender.importPeer(receiver)
+        let source = sender.home.appendingPathComponent("replacement")
+        try Data("explicit replacement".utf8).write(to: source)
+        let sent = MachineFileDeliveryStore(repository: sender.repository.path, environment: sender.environment)
+        let delivery = try sent.send(file: source.path, sender: sender.name, target: receiver.name, path: ".settings/file")
+        let received = MachineFileDeliveryStore(repository: receiver.repository.path, environment: receiver.environment)
+        try received.importDeliveries(from: sender.repository.path, sender: sender.name)
+        var preferences = BackupPreferences()
+        preferences.incomingPolicy = .review
+        try preferences.save(directory: receiver.status.path, machine: receiver.name)
+        try receiver.sync()
+        XCTAssertEqual(try receiver.read(), "keep local")
+        XCTAssertEqual(received.receipt(delivery)?.state, "needsReview")
+        try received.apply(delivery, home: receiver.home.path, status: receiver.status.path, force: true)
+        XCTAssertEqual(try receiver.read(), "explicit replacement")
+        XCTAssertEqual(received.receipt(delivery)?.state, "applied")
+    }
+
     func testRealGitRoundTripPublishesReplacementAndReceivingReceipt() throws {
         let a = try SyncPeer(name: "alpha")
         let b = try SyncPeer(name: "bravo")
@@ -17,8 +39,8 @@ final class MachineFileDeliveryTests: XCTestCase {
         XCTAssertEqual(runner.run("git", ["clone", remote.path, b.repository.path]).status, 0)
         try FileManager.default.createDirectory(at: b.snapshot.appendingPathComponent("config"), withIntermediateDirectories: true)
         try Data(".settings\n".utf8).write(to: b.snapshot.appendingPathComponent("config/sync-paths.txt"))
-        try b.sync()
-        XCTAssertEqual(try b.read(), "base")
+        try b.write("bravo stays separate"); try b.sync()
+        XCTAssertEqual(try b.read(), "bravo stays separate")
         let replacement = b.home.appendingPathComponent("send-this")
         try Data("replacement".utf8).write(to: replacement)
         let sent = MachineFileDeliveryStore(repository: b.repository.path, environment: b.environment)
