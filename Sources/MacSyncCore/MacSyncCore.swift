@@ -3780,6 +3780,7 @@ public final class MacSyncApp {
             let manifest = (configured + dynamicExtra).filter { !$0.trimmed.isEmpty && seen.insert($0).inserted }
             progressDone("built sync manifest")
             let incoming = config.dryRun == "1" ? nil : try incomingEngine()
+            try incoming?.retirePeerReviews()
             let automaticSelection = manifest.filter { !$0.hasPrefix("/") && (try? fm.destinationOfSymbolicLink(atPath: sourcePath(for: $0))) == nil }
             if config.dryRun != "1" {
                 let preferences = try BackupPreferences.load(directory: config.statusDir, machine: config.machineName)
@@ -3799,16 +3800,7 @@ public final class MacSyncApp {
             progressDone("synced configured paths")
             if let incoming {
                 try incoming.capture(selection: automaticSelection)
-                let preferences = try BackupPreferences.load(directory: config.statusDir, machine: config.machineName)
-                let applied = try incoming.receive(selection: automaticSelection, policy: preferences.incomingPolicy) { try self.backgroundBoundary() }
-                if applied > 0 {
-                    info("Applied \(applied) non-conflicting incoming file changes; pre-change copies are available in Undo.")
-                    for path in manifest {
-                        try syncOnePath(path)
-                    }
-                    try incoming.capture(selection: automaticSelection)
-                }
-                try incoming.exportIndex(selection: automaticSelection)
+                try incoming.exportIdentity()
                 let pending = try incoming.changes()
                 if !pending.isEmpty {
                     warning(IncomingSyncEngine.reviewRequiredMessage)

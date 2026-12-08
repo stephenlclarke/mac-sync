@@ -22,12 +22,12 @@ struct SyncPreferencesControls: View {
             Toggle("Wait for external power", isOn: $preferences.waitForACPower)
             Toggle("Avoid metered or constrained Git connections", isOn: $preferences.avoidExpensiveNetworks)
             Toggle("Allow automatic sync in Low Power Mode", isOn: $preferences.allowLowPowerMode)
-            Picker("Incoming files", selection: $preferences.incomingPolicy) {
+            Picker("Inbox deliveries", selection: $preferences.incomingPolicy) {
                 ForEach(IncomingSyncPolicy.allCases) { policy in Text(policy.title).tag(policy) }
             }
             Button("Incoming Changes (\(store.incomingChanges.count)\(store.incomingChanges.count == 100 ? "+" : ""))…") { showIncoming = true }
                 .disabled(!store.isSetupComplete)
-            Text("Conflicts and deletions always require review. Automatic incoming sync covers regular selected paths under your home folder. Absolute paths and encrypted secrets require manual recovery.")
+            Text("Each Mac syncs only its own storage area. Only files explicitly copied or sent to this Mac can arrive here. Safe selected Inbox deliveries can apply automatically; conflicts wait for review. Encrypted secrets require manual recovery.")
                 .font(.caption).foregroundStyle(.secondary)
             HStack {
                 TextField("This Mac identifier", text: $machineIdentifier)

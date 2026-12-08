@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased
+## 1.4.3 — 8 December 2026
+
+- Isolate normal sync to each Mac's own storage area. Never import another Mac's files, edits or deletions just because selected paths match. Keep deliberate Copy to This Mac and targeted send/drop Inbox transfers, including safe next-sync replacements and conflict review.
+- Publish only the ownership header in the legacy sync index. Do not advertise automatic import candidates to older receivers. Keep local inventory metadata and name-collision protection.
+- Retire legacy all-peer review entries without applying files or merging peer versions. Keep their evidence locally and retain warning history. Clarify Inbox-only receiving in Settings, help, privacy and operator documentation. Upgrade all Macs to remove the former behaviour on every receiver.
+- Add isolation regressions for Git and cloud-folder snapshots, malformed peer metadata, peer-only files and deletions; retain explicit-delivery round trips and collision protection.
 
 - Clear the active incoming-review warning and Dock badge as soon as the local review queue is confirmed empty, without another sync. Keep the warning, occurrences and triage notes in history. Missing or unreadable queue evidence remains unresolved; unrelated warnings are unchanged.
 - Fix the live-check false busy warning for the normal empty worker PID file. Query the existing kernel lock with read-only `F_GETLK`, without acquiring a lock, creating/removing a marker or changing its contents. Keep active locks and uncertain inspection blocked. Recheck approval scope against the current store at the final action boundary.

@@ -3,132 +3,111 @@ import Foundation
 import XCTest
 
 final class IncomingSyncTests: XCTestCase {
-    func testExcludingAFileDoesNotAskOtherMacsToDeleteIt() throws {
-        let a = try SyncPeer(name: "alpha")
-        let b = try SyncPeer(name: "bravo")
-        defer { a.remove(); b.remove() }
-        try a.write("keep this"); try a.sync(); try b.importPeer(a); try b.sync()
-        try Data("file\n".utf8).write(to: a.snapshot.appendingPathComponent("config/excludes.txt"))
-        try a.sync(); try b.importPeer(a); try b.sync()
-        XCTAssertEqual(try b.read(), "keep this")
-        XCTAssertTrue(try b.engine().changes().isEmpty)
-        XCTAssertEqual(try a.read(), "keep this")
-        try b.write("remote update"); try b.sync(); try a.importPeer(b); try a.sync()
-        XCTAssertEqual(try a.read(), "keep this")
-        try FileManager.default.removeItem(at: a.file)
-        try a.sync(); try b.importPeer(a); try b.sync()
-        XCTAssertEqual(try b.read(), "remote update")
-        XCTAssertTrue(try b.engine().changes().isEmpty)
-        let index = try String(contentsOf: a.snapshot.appendingPathComponent("sync-index.ndjson"), encoding: .utf8)
-        XCTAssertFalse(index.contains(".settings/file"))
-    }
-
-    func testFailedPeerReadPreservesExistingConflictReview() throws {
-        let a = try SyncPeer(name: "alpha")
-        let b = try SyncPeer(name: "bravo")
-        let c = try SyncPeer(name: "charlie")
-        defer { a.remove(); b.remove(); c.remove() }
-        try a.write("base"); try a.sync(); try b.importPeer(a); try b.sync()
-        try a.write("local"); try a.sync(); try b.write("other"); try b.sync(); try a.importPeer(b); try a.sync()
-        let before = try XCTUnwrap(a.engine().changes().first)
-        try c.write("third"); try c.sync(); try a.importPeer(c)
-        try Data("broken\n".utf8).write(to: a.repository.appendingPathComponent("machines/charlie/sync-index.ndjson"))
-        XCTAssertNotEqual(a.run(), 0)
-        XCTAssertEqual(try a.engine().changes().first?.id, before.id)
-        XCTAssertEqual(try a.read(), "local")
-    }
-
-    func testTwoMacsApplySafeEditsAndDoNotRevertFromStalePeer() throws {
-        let a = try SyncPeer(name: "alpha")
-        let b = try SyncPeer(name: "bravo")
-        defer { a.remove(); b.remove() }
-        try a.write("first")
-        try a.sync()
-        try b.importPeer(a)
-        try b.sync()
-        XCTAssertEqual(try b.read(), "first")
-        try b.write("second")
-        try b.sync()
-        try a.importPeer(b)
-        try a.sync()
-        XCTAssertEqual(try a.read(), "second")
-        // B still holds A's old first version. It must not win by being read
-        // later, or because its snapshot has a newer filesystem timestamp.
-        try b.sync()
-        XCTAssertEqual(try b.read(), "second")
-        let index = a.snapshot.appendingPathComponent("sync-index.ndjson")
+    func testExportedIdentityAdvertisesNoFilesToOlderReceivers() throws {
+        let peer = try SyncPeer(name: "alpha")
+        defer { peer.remove() }
+        try peer.write("do not import this automatically"); try peer.sync()
+        let index = peer.snapshot.appendingPathComponent("sync-index.ndjson")
+        let lines = try String(contentsOf: index, encoding: .utf8).split(separator: "\n")
+        XCTAssertEqual(lines.count, 1)
+        let header = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(XCTUnwrap(lines.first).utf8)) as? [String: Any])
+        XCTAssertEqual(header["format"] as? Int, 1)
+        XCTAssertEqual(header["machine"] as? String, peer.name)
+        XCTAssertNotNil(try UUID(uuidString: XCTUnwrap(header["device"] as? String)))
         let unchanged = try Data(contentsOf: index)
-        try a.sync()
+        try peer.sync()
         XCTAssertEqual(try Data(contentsOf: index), unchanged)
+        XCTAssertEqual(try peer.read(), "do not import this automatically")
     }
 
-    func testConcurrentEditsRequireReviewAndKeepLocalResolvesCausally() throws {
+    func testDifferentPeerFilesNeverReplaceLocalOrCreateReviews() throws {
         let a = try SyncPeer(name: "alpha")
         let b = try SyncPeer(name: "bravo")
         defer { a.remove(); b.remove() }
-        try a.write("base"); try a.sync(); try b.importPeer(a); try b.sync()
-        try a.write("alpha edit"); try a.sync()
-        try b.write("bravo edit"); try b.sync()
-        try a.importPeer(b); try a.sync()
-        XCTAssertEqual(try a.read(), "alpha edit")
-        let changes = try a.engine().changes()
-        XCTAssertEqual(changes.count, 1)
-        let change = try XCTUnwrap(changes.first)
-        XCTAssertTrue(change.reason.contains("Both Macs"))
-        try a.engine().resolve(id: change.id, keepLocal: true, selection: [".settings"])
+        try a.write("keep alpha"); try a.sync()
+        try b.write("keep bravo"); try b.sync()
+        try a.importPeer(b); try b.importPeer(a)
+        for _ in 0 ..< 2 {
+            try a.sync(); try b.sync()
+            XCTAssertEqual(try a.read(), "keep alpha")
+            XCTAssertEqual(try b.read(), "keep bravo")
+            XCTAssertTrue(try a.engine().changes().isEmpty)
+            XCTAssertTrue(try b.engine().changes().isEmpty)
+        }
+    }
+
+    func testPeerFilesAreNotCreatedOrDeletedOnThisMac() throws {
+        let a = try SyncPeer(name: "alpha")
+        let b = try SyncPeer(name: "bravo")
+        defer { a.remove(); b.remove() }
+        try a.write("peer only"); try a.sync()
+        try b.importPeer(a); try b.sync()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: b.file.path))
+        try b.write("keep local"); try b.sync()
+        try FileManager.default.removeItem(at: a.file)
         try a.sync(); try b.importPeer(a); try b.sync()
-        XCTAssertEqual(try b.read(), "alpha edit")
+        XCTAssertEqual(try b.read(), "keep local")
         XCTAssertTrue(try b.engine().changes().isEmpty)
     }
 
-    func testDeletionsAreNeverAutomaticallyApplied() throws {
+    func testMalformedPeerMetadataDoesNotBlockOwnSync() throws {
         let a = try SyncPeer(name: "alpha")
         let b = try SyncPeer(name: "bravo")
         defer { a.remove(); b.remove() }
-        try a.write("base"); try a.sync(); try b.importPeer(a); try b.sync()
-        try FileManager.default.removeItem(at: a.file)
-        try a.sync(); try b.importPeer(a); try b.sync()
-        XCTAssertEqual(try b.read(), "base")
-        let change = try XCTUnwrap(b.engine().changes().first)
-        XCTAssertTrue(change.deletion)
-        try b.engine().resolve(id: change.id, keepLocal: false, selection: [".settings"])
-        XCTAssertFalse(FileManager.default.fileExists(atPath: b.file.path))
-        XCTAssertFalse(BackupRecoveryService(repository: b.repository.path, statusDirectory: b.status.path, home: b.home.path, environment: b.environment).undoRecords().isEmpty)
+        try a.write("other Mac"); try a.sync(); try b.importPeer(a)
+        try Data("broken metadata\n".utf8).write(to: b.repository.appendingPathComponent("machines/alpha/sync-index.ndjson"))
+        try b.write("keep local"); try b.sync()
+        XCTAssertEqual(try b.read(), "keep local")
+        XCTAssertTrue(try b.engine().changes().isEmpty)
     }
 
-    func testReviewPolicyAndKeepBothPreserveBothCopies() throws {
-        let a = try SyncPeer(name: "alpha")
-        let b = try SyncPeer(name: "bravo")
+    func testCloudFolderKeepsMachineFilesSeparate() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("isolated-cloud-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let a = try SyncPeer(name: "alpha", cloudFolder: folder)
+        let b = try SyncPeer(name: "bravo", cloudFolder: folder)
         defer { a.remove(); b.remove() }
-        var preferences = BackupPreferences()
-        preferences.incomingPolicy = .review
-        try preferences.save(directory: b.status.path, machine: "bravo")
-        try a.write("remote"); try a.sync(); try b.importPeer(a); try b.sync()
-        XCTAssertFalse(FileManager.default.fileExists(atPath: b.file.path))
-        let change = try XCTUnwrap(b.engine().changes().first)
-        XCTAssertThrowsError(try b.engine().resolve(id: change.id, keepLocal: false, selection: []))
-        try b.engine().resolve(id: change.id, keepLocal: false, keepBoth: true, selection: [".settings"])
-        XCTAssertFalse(FileManager.default.fileExists(atPath: b.file.path))
-        let copies = try FileManager.default.contentsOfDirectory(atPath: b.file.deletingLastPathComponent().path)
-        let copy = try XCTUnwrap(copies.first(where: { $0.hasPrefix("file.from-alpha-") }))
-        XCTAssertEqual(try String(contentsOf: b.file.deletingLastPathComponent().appendingPathComponent(copy), encoding: .utf8), "remote")
+        try a.write("alpha"); try a.sync()
+        try b.write("bravo"); try b.sync()
+        try a.sync(); try b.sync()
+        XCTAssertEqual(try a.read(), "alpha")
+        XCTAssertEqual(try b.read(), "bravo")
+        XCTAssertTrue(try a.engine().changes().isEmpty)
+        XCTAssertTrue(try b.engine().changes().isEmpty)
     }
 
-    func testSnapshotNameCollisionAndMalformedMetadataFailClosed() throws {
+    func testLegacyPeerReviewsRetireWithoutChangingFilesAndKeepEvidence() throws {
+        let peer = try SyncPeer(name: "alpha")
+        defer { peer.remove() }
+        try peer.write("keep this Mac"); try peer.sync()
+        let path = IncomingSyncEngine.reviewLedgerPath(repository: peer.repository.path, status: peer.status.path, machine: peer.name)
+        let database = try SyncStateDatabase(path: path)
+        let remote = SyncFileVersion(path: ".settings/file", kind: .file, digest: String(repeating: "a", count: 64),
+                                     clock: [UUID().uuidString: 1])
+        let change = try IncomingSyncChange(id: "legacy", machine: "bravo", revision: "old",
+                                            path: remote.path, reason: "Both Macs changed this file", deletion: false,
+                                            encodedVersion: JSONEncoder().encode(remote))
+        try database.put("change:legacy", change)
+        try peer.sync()
+        XCTAssertEqual(try peer.read(), "keep this Mac")
+        XCTAssertTrue(try peer.engine().changes().isEmpty)
+        let retired = try XCTUnwrap(database.get("retired-peer-review:legacy", as: IncomingSyncChange.self))
+        XCTAssertEqual(retired.reason, change.reason)
+        XCTAssertEqual(retired.encodedVersion, change.encodedVersion)
+        try peer.sync()
+        XCTAssertNotNil(try database.get("retired-peer-review:legacy", as: IncomingSyncChange.self))
+        XCTAssertTrue(try peer.engine().changes().isEmpty)
+    }
+
+    func testSnapshotNameCollisionStillFailsClosed() throws {
         let a = try SyncPeer(name: "alpha")
         let b = try SyncPeer(name: "alpha")
         defer { a.remove(); b.remove() }
         try a.write("other Mac"); try a.sync()
-        try b.importPeer(a)
-        try b.write("keep local")
+        try b.importPeer(a); try b.write("keep local")
         XCTAssertNotEqual(b.run(), 0)
         XCTAssertEqual(try b.read(), "keep local")
-        let c = try SyncPeer(name: "charlie")
-        defer { c.remove() }
-        try c.importPeer(a)
-        try Data("bad metadata\n".utf8).write(to: c.repository.appendingPathComponent("machines/alpha/sync-index.ndjson"))
-        XCTAssertNotEqual(c.run(), 0)
-        XCTAssertFalse(FileManager.default.fileExists(atPath: c.file.path))
     }
 }
 

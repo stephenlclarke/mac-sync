@@ -242,7 +242,7 @@ background run waits for resources/connectivity, or `failed` when Mac Sync
 stopped for another reason. Manual runs try the remote up to three times;
 scheduled runs make one attempt and save a backoff. Remote refresh must pass
 before managed snapshot writes begin. A failed push keeps its local commit;
-the next run reconciles it with peer changes before copying new files.
+the next run reconciles the shared repository history before copying new files. Each Mac publishes only its own storage area and explicit outbound Inbox deliveries. Matching paths in other Macs' snapshots are never imported automatically.
 
 ## Automatic Sync
 

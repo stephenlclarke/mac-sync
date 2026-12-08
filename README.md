@@ -29,7 +29,7 @@ For the opt-in Current build, use `mac-sync-current` instead. Uninstall one chan
    mac-sync status
    ```
 
-Non-conflicting changes to selected home-folder files are applied automatically. Conflicts and deletions wait for review. You can choose review-only mode in Settings. Do not add private keys, tokens or credentials to the regular selection; use [encrypted secrets](docs/cli-reference.md#encrypted-secrets) instead.
+Each Mac syncs only its own storage area. Files move between Macs only when you explicitly copy them or send/drop a delivery into the other Mac's Inbox. Safe selected Inbox deliveries apply on the receiving Mac's next sync; conflicts wait for review. Do not add private keys, tokens or credentials to the regular selection; use [encrypted secrets](docs/cli-reference.md#encrypted-secrets) instead.
 
 When the review queue becomes empty, its active health warning clears without another sync. The recorded warning stays in **Sync Health → All** and **Sync History**.
 

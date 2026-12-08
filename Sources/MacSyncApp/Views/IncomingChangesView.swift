@@ -19,7 +19,7 @@ struct IncomingChangesView: View {
                 Spacer()
                 Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
             }
-            Text("Non-conflicting files can sync automatically. Conflicts and deletions wait here. Only paths selected on this Mac are eligible. Older Macs without version tracking require a manual copy from their snapshot.")
+            Text("These are legacy peer-comparison reviews, not requested transfers. The next sync retires them without changing local files. Each Mac now syncs only its own storage area. Use Other Macs to copy files or Inbox to review deliberately sent files.")
                 .font(.caption).foregroundStyle(.secondary)
             if loading {
                 ProgressView()
@@ -52,7 +52,7 @@ struct IncomingChangesView: View {
                     Button("Check for Changes") { store.syncSelection() }.disabled(store.isRunning)
                 }
             }
-            Text("Applying an incoming version saves a local Undo copy first. Keep Both leaves your file in place and creates a named copy beside it. Sync again to send your decision to the other Macs.")
+            Text("Applying an incoming version saves a local Undo copy first. Keep Both leaves your file in place and creates a named copy beside it. Sync publishes only this Mac's storage area.")
                 .font(.caption).foregroundStyle(.secondary)
             if !store.commandOutput.isEmpty {
                 ScrollView { Text(store.commandOutput).font(.caption.monospaced()).textSelection(.enabled) }.frame(height: 100)
