@@ -5,9 +5,10 @@
 - [x] Remove all-peer receive from normal sync. Keep explicit copy and targeted Inbox deliveries.
 - [x] Retire legacy peer reviews transactionally, preserving local files, recorded evidence and warning history.
 - [x] Update Settings, assistant approval wording and current user/operator documentation.
-- [ ] Validate isolation, legacy-review migration, collision protection and explicit Git/cloud-folder deliveries; run the release gates.
-- [ ] Publish a signed/notarised 1.4.3 build, update Homebrew and verify this Mac's installation.
-- [ ] Sync this Mac's encrypted `.secrets` selection and verify archive coverage and remote publication without exposing secret values.
+- [x] Validate isolation, legacy-review migration, collision protection and explicit Git/cloud-folder deliveries. Local `make ci` passed: 249 Swift tests, two opt-in AI tests skipped, 86.73% core coverage, shell regressions, helper tests, Markdown lint and CLI smoke checks.
+- [x] Sync the authorised encrypted `.secrets` selection and verify all 106 current file/link entries against the archive listing. A second encrypted sync confirmed identical source archive bytes; the encrypted commit was verified on the private repository's `origin/main`. No secret values were displayed.
+
+Delivery uses the signed/notarised 1.4.3 release and checked Homebrew tap. Exact-commit hosted gates, published assets and installed version establish completion; this source checklist is not proof of release or local installation. Verify that the MBP's local config stays unchanged and the retired warning remains in history after the first upgraded sync.
 
 ## Immediate review-health recovery — 26 November 2026
 
