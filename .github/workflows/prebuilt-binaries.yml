@@ -1,4 +1,4 @@
-name: Current ticket recovery
+name: Current ticket verification
 
 on:
   workflow_dispatch:
@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   staple:
-    name: Attach accepted Apple ticket
+    name: Verify ticket and enabled Gatekeeper
     runs-on: macos-26-intel
     timeout-minutes: 15
     env:
@@ -26,10 +26,10 @@ jobs:
       GH_REPO: stephenlclarke/mac-sync
       STAGING_TAG: ticket-recovery-82-d3521f508f73
       ASSET: mac-sync-current-d3521f508f73-arm64.tar.gz
-      INPUT_SHA256: 47644e956d827fad65561164fb6632f0490cd218a7f6b9517598d7c5cc9feebc
+      INPUT_SHA256: c8f062095c40feb3d1269f6cb671b06bf7d4f6c7dff6277df3c5e273f865a43a
       SOURCE_COMMIT: d3521f508f736d1d9bcee66347f799d591fc803d
     steps:
-      - name: Attach ticket without rebuilding or signing code
+      - name: Verify the exact returned package without changing it
         shell: bash
         run: |
           set -euo pipefail
@@ -62,13 +62,18 @@ jobs:
           grep -q '^Timestamp=' "$work/signature"
           cmp "$payload/bin/mac-sync" "$app/Contents/Resources/mac-sync"
           shasum -a 256 "$app/Contents/MacOS/MacSync" "$payload/bin/mac-sync" > "$work/code-before"
-          xcrun stapler staple "$app"
           xcrun stapler validate "$app"
           codesign --verify --deep --strict "$app"
           shasum -a 256 "$app/Contents/MacOS/MacSync" "$payload/bin/mac-sync" > "$work/code-after"
           cmp "$work/code-before" "$work/code-after"
-          tar -czf "$work/output/$ASSET" -C "$work/tree" mac-sync
-          (cd "$work/output" && shasum -a 256 "$ASSET" > "$ASSET.sha256")
-          gh release upload "$STAGING_TAG" "$work/output/$ASSET" "$work/output/$ASSET.sha256" --repo "$GH_REPO" --clobber
-          printf 'Attached and validated the existing Apple ticket. Signed executable bytes are unchanged.\n' >> "$GITHUB_STEP_SUMMARY"
-          cat "$work/output/$ASSET.sha256" >> "$GITHUB_STEP_SUMMARY"
+          spctl --status | tee "$work/gatekeeper-status"
+          grep -Fxq 'assessments enabled' "$work/gatekeeper-status"
+          spctl --assess --type execute --verbose=2 --ignore-cache --no-cache "$app" 2>"$work/assessment"
+          cat "$work/assessment"
+          grep -Fq 'source=Notarized Developer ID' "$work/assessment"
+          if grep -Eqi 'security disabled|override=' "$work/assessment"; then
+            printf 'Gatekeeper assessment used an override.\n' >&2
+            exit 1
+          fi
+          printf 'Verified the pinned archive, Apple ticket and enabled Gatekeeper without changing the package.\n' >> "$GITHUB_STEP_SUMMARY"
+          printf '%s  %s\n' "$INPUT_SHA256" "$ASSET" >> "$GITHUB_STEP_SUMMARY"
