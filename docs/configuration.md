@@ -10,7 +10,7 @@ Each Mac owns its snapshot. Normal sync publishes local files only to that Mac's
 
 The helper saves `MAC_SYNC_DATA_REPOSITORY`, `MAC_SYNC_STORAGE_KIND` (`git` or `cloudFolder`), optional `MAC_SYNC_CLOUD_FOLDER`, and optional `MAC_SYNC_MACHINE` in local `config.env`, without credentials. Working storage and cloud-folder storage must not overlap. Selections must not overlap app storage or status.
 
-Resource, pause and incoming preferences use `status/<machine>.preferences.json`. Preserve local `status/device-id` and `sync-*.sqlite` ledgers when moving app state. Do not share the status folder between Macs. The per-Mac inventory retains `sync-index.ndjson` for identity and legacy metadata; deliveries use the target's `inbox/<sender>/<id>/` and `delivery-receipts/`.
+Resource, pause and incoming preferences use `status/<machine>.preferences.json`. Preserve local `status/device-id` and `sync-*.sqlite` ledgers when moving app state. Do not share the status folder between Macs. The local SQLite ledger retains the per-file inventory. Published `sync-index.ndjson` contains only the ownership header, with no file versions for older apps to import automatically. Deliveries use the target's `inbox/<sender>/<id>/` and `delivery-receipts/`.
 
 ```text
 ~/github/mac-sync-data/machines/<machine-name>/

@@ -3800,7 +3800,7 @@ public final class MacSyncApp {
             progressDone("synced configured paths")
             if let incoming {
                 try incoming.capture(selection: automaticSelection)
-                try incoming.exportIndex(selection: automaticSelection)
+                try incoming.exportIdentity()
                 let pending = try incoming.changes()
                 if !pending.isEmpty {
                     warning(IncomingSyncEngine.reviewRequiredMessage)

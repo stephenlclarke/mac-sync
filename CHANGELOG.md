@@ -3,6 +3,7 @@
 ## 1.4.3 — 8 December 2026
 
 - Isolate normal sync to each Mac's own storage area. Never import another Mac's files, edits or deletions just because selected paths match. Keep deliberate Copy to This Mac and targeted send/drop Inbox transfers, including safe next-sync replacements and conflict review.
+- Publish only the ownership header in the legacy sync index. Do not advertise automatic import candidates to older receivers. Keep local inventory metadata and name-collision protection.
 - Retire legacy all-peer review entries without applying files or merging peer versions. Keep their evidence locally and retain warning history. Clarify Inbox-only receiving in Settings, help, privacy and operator documentation. Upgrade all Macs to remove the former behaviour on every receiver.
 - Add isolation regressions for Git and cloud-folder snapshots, malformed peer metadata, peer-only files and deletions; retain explicit-delivery round trips and collision protection.
 

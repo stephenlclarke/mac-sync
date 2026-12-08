@@ -3,6 +3,23 @@ import Foundation
 import XCTest
 
 final class IncomingSyncTests: XCTestCase {
+    func testExportedIdentityAdvertisesNoFilesToOlderReceivers() throws {
+        let peer = try SyncPeer(name: "alpha")
+        defer { peer.remove() }
+        try peer.write("do not import this automatically"); try peer.sync()
+        let index = peer.snapshot.appendingPathComponent("sync-index.ndjson")
+        let lines = try String(contentsOf: index, encoding: .utf8).split(separator: "\n")
+        XCTAssertEqual(lines.count, 1)
+        let header = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(XCTUnwrap(lines.first).utf8)) as? [String: Any])
+        XCTAssertEqual(header["format"] as? Int, 1)
+        XCTAssertEqual(header["machine"] as? String, peer.name)
+        XCTAssertNotNil(try UUID(uuidString: XCTUnwrap(header["device"] as? String)))
+        let unchanged = try Data(contentsOf: index)
+        try peer.sync()
+        XCTAssertEqual(try Data(contentsOf: index), unchanged)
+        XCTAssertEqual(try peer.read(), "do not import this automatically")
+    }
+
     func testDifferentPeerFilesNeverReplaceLocalOrCreateReviews() throws {
         let a = try SyncPeer(name: "alpha")
         let b = try SyncPeer(name: "bravo")

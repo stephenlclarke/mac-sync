@@ -216,7 +216,10 @@ public final class IncomingSyncEngine {
         committed = true
     }
 
-    public func exportIndex(selection: [String]) throws {
+    /// Keep the ownership marker readable by older apps, but advertise no
+    /// peer-receive candidates. Otherwise an older Mac could still import files
+    /// from an upgraded Mac without an explicit transfer.
+    public func exportIdentity() throws {
         let file = URL(fileURLWithPath: root + "/sync-index.ndjson")
         let temporary = file.deletingLastPathComponent().appendingPathComponent(".sync-index-\(UUID().uuidString)")
         FileManager.default.createFile(atPath: temporary.path, contents: nil, attributes: [.posixPermissions: 0o600])
@@ -230,13 +233,6 @@ public final class IncomingSyncEngine {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         try handle.write(contentsOf: encoder.encode(SyncIndexHeader(format: 1, device: device, machine: machine)) + Data([10]))
-        try database.each(prefix: "file:", as: SyncFileVersion.self) { _, value in
-            var exported = value
-            exported.generation = ""
-            if selected(value.path, selection: selection), value.generation != "excluded" {
-                try handle.write(contentsOf: encoder.encode(exported) + Data([10]))
-            }
-        }
         try handle.synchronize()
         if FileManager.default.fileExists(atPath: file.path), StreamingFileComparison.equal(file.path, temporary.path) {
             return

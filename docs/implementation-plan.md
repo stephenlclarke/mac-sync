@@ -3,9 +3,10 @@
 ## Isolated machine storage — 8 December 2026
 
 - [x] Remove all-peer receive from normal sync. Keep explicit copy and targeted Inbox deliveries.
+- [x] Publish only the ownership marker, not per-file peer versions. Older receivers see no automatic import candidates after refreshing this Mac's snapshot.
 - [x] Retire legacy peer reviews transactionally, preserving local files, recorded evidence and warning history.
 - [x] Update Settings, assistant approval wording and current user/operator documentation.
-- [x] Validate isolation, legacy-review migration, collision protection and explicit Git/cloud-folder deliveries. Local `make ci` passed: 249 Swift tests, two opt-in AI tests skipped, 86.73% core coverage, shell regressions, helper tests, Markdown lint and CLI smoke checks.
+- [x] Validate isolation, legacy-review migration, collision protection, header-only legacy publication and explicit Git/cloud-folder deliveries. Final local `make ci` passed: 250 Swift tests, two opt-in AI tests skipped, 86.56% core coverage, shell regressions, helper tests, Markdown lint and CLI smoke checks.
 - [x] Sync the authorised encrypted `.secrets` selection and verify all 106 current file/link entries against the archive listing. A second encrypted sync confirmed identical source archive bytes; the encrypted commit was verified on the private repository's `origin/main`. No secret values were displayed.
 
 Delivery uses the signed/notarised 1.4.3 release and checked Homebrew tap. Exact-commit hosted gates, published assets and installed version establish completion; this source checklist is not proof of release or local installation. Verify that the MBP's local config stays unchanged and the retired warning remains in history after the first upgraded sync.
