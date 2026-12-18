@@ -1,5 +1,7 @@
 # Mac Sync
 
+[![Platform: macOS 13+ ARM64](https://img.shields.io/badge/apple-macOS%2013%2B%20ARM64-lightgrey?logo=apple&logoColor=white)](#install)
+
 Mac Sync helps keep important files and settings in sync between Macs. Each Mac has its own storage area. Browse another Mac to pull files, drop files onto it to send them, or queue a replacement for its next sync. Version history and Undo provide recovery safeguards.
 
 > **Data-loss warning:** Use at your own risk. Mac Sync can lose, corrupt, overwrite or delete files. Stephen Clarke and contributors disclaim liability to the extent permitted by law. Keep an independent, verified backup. Read the [data-loss disclaimer](NOTICE.md#data-loss-disclaimer).
